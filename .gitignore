@@ -1,0 +1,104 @@
+# =====================================================================
+# СТРОГИЙ WHITELIST ДЛЯ ДЕПЛОЯ: игнорируем ВСЁ, затем разрешаем только то,
+# что реально нужно дашборду. Надёжнее блэклиста — личное/тяжёлое не попадёт.
+# =====================================================================
+/*
+
+# Корневые файлы кода/конфига/документации
+!/.gitignore
+!/.env.example
+!/README.md
+!/requirements.txt
+!/config.py
+!/okz_database.py
+!/.streamlit/
+
+# Каталоги с кодом (только мелкие .py)
+!/dashboard/
+!/analysis/
+!/src/
+
+# evaluation: только две метрики (НЕ 366 МБ eval_embeddings_cache.json)
+!/evaluation/
+/evaluation/*
+!/evaluation/gold_metrics.json
+!/evaluation/ner_eval_results.json
+!/evaluation/*.py
+
+# data: только то, что реально читает дашборд
+!/data/
+/data/*
+!/data/match_results.json
+!/data/curriculum_db.json
+!/data/okz/
+/data/okz/*
+!/data/okz/okz_database.json
+# =====================================================================
+# конец whitelist (правила ниже теперь по сути избыточны, но безвредны)
+# =====================================================================
+
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+.env
+.venv
+env/
+venv/
+ENV/
+
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/models/*
+!data/models/.gitkeep
+
+*.log
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+*.db
+*.sqlite
+*.sqlite3
+
+# =====================================================================
+# ДЕПЛОЙ (Streamlit Cloud): не публиковать личное / тяжёлое / ненужное
+# =====================================================================
+# Личные данные: паспорт проекта (перс. данные) + сырые PDF учебных планов
+*.pdf
+
+# Тяжёлые кэши эмбеддингов — дашборду не нужны (.pkl 179 МБ > лимита GitHub 100 МБ)
+*.pkl
+data/embeddings_cache.json
+data/embeddings_cache_gigachat.json
+
+# Крупные данные пайплайна, которые дашборд НЕ читает
+*.csv
+data/market_skills_by_okz.json
+data/gap_report.xlsx
+data/vacancies_filtered_by_curriculum.json
+data/Data_women/
+
+# Стейл-дубликат проекта внутри проекта
+/Skills-Match/

@@ -1,0 +1,25 @@
+# Skills-Match — зависимости проекта
+# Установка:  pip install -r requirements.txt
+#
+# Версии streamlit/pandas/plotly зафиксированы по работающему окружению (Python 3.11).
+# Остальные — минимальные совместимые границы.
+
+# --- Дашборд (обязательно для запуска dashboard/app.py) ---
+streamlit==1.31.0
+pandas==2.2.2
+plotly==5.18.0
+
+# --- Пайплайн обработки и оценки (extract/classify/eval, matching) ---
+numpy>=1.26,<3.0
+requests>=2.31
+tqdm>=4.66
+scikit-learn>=1.3
+openpyxl>=3.1        # чтение/запись gap_report.xlsx и xlsx-программ
+
+# --- Сбор данных (этап уже выполнен; нужно только при повторном парсинге) ---
+# Тяжёлые зависимости вынесены отдельно — для запуска дашборда НЕ требуются.
+# beautifulsoup4>=4.12
+# aiohttp>=3.9
+# spacy>=3.7
+# torch>=2.2
+# transformers>=4.38
