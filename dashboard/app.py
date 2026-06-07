@@ -722,8 +722,14 @@ def page_program():
             + "</div>"
         )
 
-    # Hero программы
-    desc_html = description[:280] + ("…" if len(description) > 280 else "")
+    # Hero программы — компактное превью, полный текст в раскрывающемся блоке ниже.
+    preview_len = 280
+    is_truncated = len(description) > preview_len
+    if is_truncated:
+        # Режем по границе слова, чтобы не обрывать на полуслове.
+        desc_html = description[:preview_len].rsplit(" ", 1)[0].rstrip(" ,.;:—-") + "…"
+    else:
+        desc_html = description
     st.markdown(
         f"""
         <div class="hero">
@@ -733,6 +739,9 @@ def page_program():
         """,
         unsafe_allow_html=True,
     )
+    if is_truncated:
+        with st.expander("📖 Полное описание направления"):
+            st.markdown(description)
 
     # Программа без сопоставленных профессий: в исходных данных не заполнены коды ОКЗ,
     # поэтому матчинг с рынком невозможен. Показываем понятное сообщение вместо nan%/ошибки.
