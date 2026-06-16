@@ -370,27 +370,21 @@ def build_overview_df(match_results: dict, curriculum: dict) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-@st.cache_data
-def compute_skill_stats(match_results: dict) -> dict:
-    """Абсолютные числа по навыкам (hard): сколько уникальных
-    навыков рынка всего и сколько из них покрыто учебными программами.
-
-    Навык рынка считается «сопоставленным», если хотя бы в одной связке
-    «программа × профессия» нашёлся похожий навык в учебной программе.
-    """
+def _count_market_skills(buckets) -> dict:
+    """Уникальные hard-навыки рынка и сколько из них сопоставлено
+    (нашли пару в программе хотя бы в одной связке)."""
     market, matched = set(), set()
-    for prog in match_results.values():
-        for bucket in prog.get("per_okz", {}).values():
-            hard = bucket.get("hard", {})
-            for m in hard.get("matches", []):
-                s = m.get("market_skill")
-                if s:
-                    market.add(s)
-                    matched.add(s)
-            for mi in hard.get("missing", []):
-                s = mi.get("skill")
-                if s:
-                    market.add(s)
+    for bucket in buckets:
+        hard = bucket.get("hard", {})
+        for m in hard.get("matches", []):
+            s = m.get("market_skill")
+            if s:
+                market.add(s)
+                matched.add(s)
+        for mi in hard.get("missing", []):
+            s = mi.get("skill")
+            if s:
+                market.add(s)
     n_market = len(market)
     n_matched = len(matched)
     return {
@@ -398,6 +392,21 @@ def compute_skill_stats(match_results: dict) -> dict:
         "n_matched": n_matched,
         "coverage": (n_matched / n_market) if n_market else 0.0,
     }
+
+
+@st.cache_data
+def compute_skill_stats(match_results: dict) -> dict:
+    """Абсолютные числа по навыкам (hard) по всем программам сразу."""
+    return _count_market_skills(
+        bucket
+        for prog in match_results.values()
+        for bucket in prog.get("per_okz", {}).values()
+    )
+
+
+def compute_program_skill_stats(prog: dict) -> dict:
+    """То же, но по одной программе (всем её профессиям)."""
+    return _count_market_skills(prog.get("per_okz", {}).values())
 
 
 def stat_card(label: str, value: str, delta: str = None, tooltip: str = None) -> str:
@@ -797,19 +806,18 @@ def page_program():
             f"{total_vac:,}".replace(",", " "),
             "по всем профессиям"
         ), unsafe_allow_html=True)
+    pstats = compute_program_skill_stats(prog)
     with col3:
-        avg_cov = prog_rows['hard_coverage'].mean()
         st.markdown(stat_card(
-            "Покрытие рынка",
-            f"{avg_cov:.1f}%",
-            "среднее по программе"
+            "Навыков рынка",
+            f"{pstats['n_market']:,}".replace(",", " "),
+            "уникальных в спросе"
         ), unsafe_allow_html=True)
     with col4:
-        avg_rel = prog_rows['hard_relevance'].mean()
         st.markdown(stat_card(
-            "Релевантность",
-            f"{avg_rel:.1f}%",
-            "навыки в тему рынка"
+            "Сопоставлено",
+            f"{pstats['n_matched']:,}".replace(",", " "),
+            f"из {pstats['n_market']} навыков рынка"
         ), unsafe_allow_html=True)
 
     st.markdown("<br>", unsafe_allow_html=True)
@@ -874,40 +882,40 @@ def page_program():
     n_curr = hard.get("n_curriculum", 0)
     n_match = len(hard.get("matches", []))
     c1, c2, c3, c4 = st.columns(4)
+    n_rel = round(hm.get("relevance_curriculum", 0) * n_curr)
+    cov_pct = hm.get("coverage_market", 0) * 100
+    rel_pct = hm.get("relevance_curriculum", 0) * 100
     with c1:
         st.markdown(stat_card(
-            "Покрытие рынка",
-            f"{hm.get('coverage_market', 0) * 100:.0f}%",
-            "навыков рынка в программе",
-            tooltip=(f"Покрытие = матчи / навыки рынка = "
-                     f"{n_match} / {n_market}. "
-                     f"Какой % того, что просит рынок, программа реально даёт.")
+            "Навыков рынка",
+            f"{n_market}",
+            "просит профессия",
+            tooltip="Сколько уникальных hard-навыков требует рынок по этой профессии."
         ), unsafe_allow_html=True)
     with c2:
-        n_rel = round(hm.get("relevance_curriculum", 0) * n_curr)
         st.markdown(stat_card(
-            "Релевантность",
-            f"{hm.get('relevance_curriculum', 0) * 100:.0f}%",
-            "навыков программы нужны",
-            tooltip=(f"Релевантность = навыки программы с матчем / все навыки программы "
-                     f"≈ {n_rel} / {n_curr}. "
-                     f"Какой % того, что учат, реально нужен рынку.")
+            "Сопоставлено",
+            f"{n_match}",
+            f"из {n_market} навыков рынка",
+            tooltip=(f"Навыки рынка, нашедшие пару в программе (сходство ≥ 0.6). "
+                     f"Покрытие = {n_match} / {n_market} = {cov_pct:.0f}%.")
         ), unsafe_allow_html=True)
     with c3:
         st.markdown(stat_card(
-            "Сходство",
-            f"{hm.get('jaccard', 0):.2f}",
-            "от 0 до 1 (Jaccard)",
-            tooltip=(f"Jaccard = матчи / (рынок + программа − матчи) = "
-                     f"{n_match} / ({n_market} + {n_curr} − {n_match}). "
-                     f"0 = не пересекаются, 1 = идентичны.")
+            "Навыков в программе",
+            f"{n_curr}",
+            f"релевантных ≈ {n_rel}",
+            tooltip=(f"Всего уникальных навыков в программе — {n_curr}, "
+                     f"из них нужны рынку ≈ {n_rel} ({rel_pct:.0f}%).")
         ), unsafe_allow_html=True)
     with c4:
         st.markdown(stat_card(
-            "Совпадений",
-            f"{n_match}",
-            "точных матчей",
-            tooltip=f"Навыки рынка, нашедшие пару в программе со сходством ≥ 0.6 (порог)."
+            "Сходство",
+            f"{hm.get('jaccard', 0):.2f}",
+            "0–1 (Jaccard)",
+            tooltip=(f"Jaccard = матчи / (рынок + программа − матчи) = "
+                     f"{n_match} / ({n_market} + {n_curr} − {n_match}). "
+                     f"0 = не пересекаются, 1 = идентичны.")
         ), unsafe_allow_html=True)
 
     st.markdown("<br>", unsafe_allow_html=True)
