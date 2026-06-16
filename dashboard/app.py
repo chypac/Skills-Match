@@ -370,6 +370,36 @@ def build_overview_df(match_results: dict, curriculum: dict) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+@st.cache_data
+def compute_skill_stats(match_results: dict) -> dict:
+    """Абсолютные числа по навыкам (hard): сколько уникальных
+    навыков рынка всего и сколько из них покрыто учебными программами.
+
+    Навык рынка считается «сопоставленным», если хотя бы в одной связке
+    «программа × профессия» нашёлся похожий навык в учебной программе.
+    """
+    market, matched = set(), set()
+    for prog in match_results.values():
+        for bucket in prog.get("per_okz", {}).values():
+            hard = bucket.get("hard", {})
+            for m in hard.get("matches", []):
+                s = m.get("market_skill")
+                if s:
+                    market.add(s)
+                    matched.add(s)
+            for mi in hard.get("missing", []):
+                s = mi.get("skill")
+                if s:
+                    market.add(s)
+    n_market = len(market)
+    n_matched = len(matched)
+    return {
+        "n_market": n_market,
+        "n_matched": n_matched,
+        "coverage": (n_matched / n_market) if n_market else 0.0,
+    }
+
+
 def stat_card(label: str, value: str, delta: str = None, tooltip: str = None) -> str:
     delta_html = f'<div class="stat-card-delta">{delta}</div>' if delta else ""
     # title= даёт нативную браузерную подсказку при наведении
@@ -496,6 +526,7 @@ def page_overview():
     )
 
     # KPI
+    skill_stats = compute_skill_stats(match_results)
     col1, col2, col3, col4 = st.columns(4)
     with col1:
         st.markdown(stat_card(
@@ -510,18 +541,16 @@ def page_overview():
             "программа × профессия"
         ), unsafe_allow_html=True)
     with col3:
-        avg_cov = overview_df['hard_coverage'].mean()
         st.markdown(stat_card(
-            "Покрытие рынка",
-            f"{avg_cov:.1f}%",
-            "в среднем по всем связкам"
+            "Навыков рынка",
+            f"{skill_stats['n_market']:,}".replace(",", " "),
+            "уникальных hard-навыков в спросе"
         ), unsafe_allow_html=True)
     with col4:
-        avg_rel = overview_df['hard_relevance'].mean()
         st.markdown(stat_card(
-            "Релевантность программ",
-            f"{avg_rel:.1f}%",
-            "навыки программы востребованы рынком"
+            "Сопоставлено",
+            f"{skill_stats['n_matched']:,}".replace(",", " "),
+            "покрыто учебными программами"
         ), unsafe_allow_html=True)
 
     st.markdown("<br>", unsafe_allow_html=True)
